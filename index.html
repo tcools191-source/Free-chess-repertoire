@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מאמן רפרטואר שחמט חכם</title>
+    <style>
+        body {
+            background-color: #161512;
+            color: white;
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin: 0;
+            padding: 10px;
+        }
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            max-width: 420px;
+            margin: 0 auto;
+        }
+        
+        .grid-board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            width: 92vw;
+            max-width: 360px;
+            height: 92vw;
+            max-height: 360px;
+            margin: 10px auto;
+            border: 4px solid #333;
+            direction: ltr !important; 
+        }
+        .cell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            user-select: none;
+            cursor: pointer;
+        }
+        
+        .light { background-color: #f0d9b5; }
+        .dark { background-color: #b58863; }
+        
+        .white-piece { color: #ffffff; filter: drop-shadow(0px 1px 2px rgba(0,0,0,0.8)); }
+        .black-piece { color: #000000; filter: drop-shadow(0px 1px 1px rgba(255,255,255,0.4)); }
+
+        .selected { background-color: #7fffd4 !important; }
+        .last-move-marker { background-color: rgba(241, 196, 15, 0.4) !important; }
+
+        .valid-dot { position: relative; }
+        .valid-dot::after {
+            content: '';
+            width: 12px;
+            height: 12px;
+            background-color: rgba(0, 0, 0, 0.25);
+            border-radius: 50%;
+            position: absolute;
+        }
+
+        .repertoire-target {
+            box-shadow: inset 0 0 15px #2ecc71;
+        }
+
+        .trainer-selection {
+            margin: 10px 0;
+            display: flex;
+            gap: 10px;
+            width: 92vw;
+            max-width: 360px;
+        }
+        .radio-btn {
+            flex: 1;
+            padding: 10px;
+            background-color: #313a46;
+            border: 2px solid #444;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            color: #bababa;
+            font-size: 13px;
+        }
+        .radio-btn.active {
+            background-color: #2980b9;
+            color: white;
+            border-color: #3498db;
+        }
+
+        .moves-panel {
+            background-color: #262522;
+            width: 92vw;
+            max-width: 360px;
+            min-height: 50px;
+            max-height: 80px;
+            margin: 5px auto;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-y: auto;
+            text-align: right;
+            border: 1px solid #3d3b37;
+            box-sizing: border-box;
+        }
+        .move-text {
+            display: inline-block;
+            background-color: #313a46;
+            color: #fff;
+            padding: 3px 8px;
+            margin: 3px;
+            border-radius: 3px;
+            font-size: 14px;
+            direction: ltr;
+        }
+
+        .suggestions-title {
+            font-size: 13px;
+            color: #aaa;
+            margin: 5px 0 2px 0;
+            text-align: right;
+            width: 100%;
+            max-width: 360px;
+        }
+        .suggestions-panel {
+            width: 92vw;
+            max-width: 360px;
+            margin: 5px auto;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .suggestion-btn {
+            background-color: #2c3e50;
+            color: white;
+            border: 1px solid #34495e;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            text-align: right;
+        }
+        .suggestion-btn:hover {
+            background-color: #34495e;
+        }
+        .suggestion-stats {
+            font-size: 11px;
+            color: #bdc3c7;
+            direction: ltr !important;
+            unicode-bidi: embed;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 100%;
+        }
+        .btn {
+            background-color: #313a46;
+            color: #bababa;
+            padding: 12px 15px;
+            border: 1px solid #444;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            margin: 4px;
+            font-weight: bold;
+            flex: 1;
+            min-width: 100px;
+        }
+        .btn-save { background-color: #2ecc71; color: white; flex-basis: 90%; }
+        .btn-backup { background-color: #9b59b6; color: white; flex-basis: 90%; }
+        .btn-reset { background-color: #b58863; color: white; }
+        #info { margin: 5px; font-size: 16px; color: #ccc; min-height: 24px;}
+        #repo-stats { color: #2ecc71; font-weight: bold; margin-bottom: 5px; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>בונה ומאמן רפרטואר שחמט חכם</h2>
+        
+        <div class="trainer-selection">
+            <button id="btn-color-none" class="radio-btn active" onclick="setUserColor('none')">עריכת רפרטואר (חופשי)</button>
+            <button id="btn-color-w" class="radio-btn" onclick="setUserColor('W')">שחק בלבן ♔</button>
+            <button id="btn-color-b" class="radio-btn" onclick="setUserColor('B')">שחק בשחור ♚</button>
+        </div>
+
+        <div id="repo-stats">מהלכים ברפרטואר שלך: 0</div>
+        <div id="info">תור: לבן</div>
+        
+        <div class="suggestions-title" id="suggestions-title">מהלכים פופולריים מ-Lichess:</div>
+        <div class="suggestions-panel" id="suggestions-box"></div>
+
+        <div class="grid-board" id="chessboard"></div>
+        
+        <div class="moves-panel">
+            <div id="moves-list"></div>
+        </div>
+
+        <div class="controls">
+            <button id="save-btn" class="btn btn-save" onclick="saveAllCurrentMoves()">הוסף מהלכים לרפרטואר הנוכחי ➕</button>
+            <button class="btn btn-backup" onclick="manageBackup()">גיבוי / טעינת רפרטואר 💾</button>
+            <button class="btn btn-reset" onclick="resetGame()">אפס לוח 🔄</button>
+            <button class="btn" onclick="undoMove()">חזור מהלך ↩</button>
+            <button class="btn" style="background-color: #c0392b; color: white;" onclick="clearRepertoire()">מחק הכל ❌</button>
+        </div>
+    </div>
+
+    <script>
+        const pieceSymbols = {
+            'r': '♜', 'n': '♞', 'b': '♝', 'q': '♛', 'k': '♚', 'p': '♟',
+            'R': '♖', 'N': '♘', 'B': '♗', 'Q': '♕', 'K': '♔', 'P': '♙'
+        };
+
+        const startPosition = [
+            ['r','n','b','q','k','b','n','r'], 
+            ['p','p','p','p','p','p','p','p'], 
+            ['','','','','','','',''],
+            ['','','','','','','',''],
+            ['','','','','','','',''],
+            ['','','','','','','',''],
+            ['P','P','P','P','P','P','P','P'], 
+            ['R','N','B','Q','K','B','N','R']  
+        ];
+
+        let boardState = [];
+        let moveHistory = []; 
+        let selectedCell = null;
+        let validMovesForSelected = [];
+        let currentTurn = 'W'; 
+        let repertoire = {}; 
+        let userColor = 'none'; 
+        let lineCompleted = false; 
+
+        function initGame() {
+            boardState = JSON.parse(JSON.stringify(startPosition));
+            moveHistory = [];
+            selectedCell = null;
+            validMovesForSelected = [];
+            currentTurn = 'W'; 
+            lineCompleted = false; 
+            renderBoard();
+            updateInfo();
+            renderMovesList();
+            updateStats();
+            fetchLichessMoves();
+
+            if (userColor === 'B') {
+                setTimeout(makeComputerMove, 600); 
+            }
+        }
+
+        function setUserColor(color) {
+            userColor = color;
+            document.getElementById('btn-color-none').className = 'radio-btn' + (color === 'none' ? ' active' : '');
+            document.getElementById('btn-color-w').className = 'radio-btn' + (color === 'W' ? ' active' : '');
+            document.getElementById('btn-color-b').className = 'radio-btn' + (color === 'B' ? ' active' : '');
+            
+            document.getElementById('save-btn').style.display = (color === 'none') ? 'block' : 'none';
+
+            initGame();
+        }
+
+        function getBoardKey() {
+            return boardState.map(row => row.map(cell => cell || '.').join('')).join('/') + ` ${currentTurn}`;
+        }
+
+        function parseUciMove(uci) {
+            const cols = { 'a':0, 'b':1, 'c':2, 'd':3, 'e':4, 'f':5, 'g':6, 'h':7 };
+            const rows = { '8':0, '7':1, '6':2, '5':3, '4':4, '3':5, '2':6, '1':7 };
+            return {
+                fromRow: rows[uci[1]],
+                fromCol: cols[uci[0]],
+                toRow: rows[uci[3]],
+                toCol: cols[uci[2]]
+            };
+        }
+
+        // תיקון מרכזי 1: החלפת הפסיקים ברווחים והתאמה לפורמט ה-URL של Lichess Explorer
+        function getLichessHistoryString() {
+            const cols = ['a','b','c','d','e','f','g','h'];
+            const rows = ['8','7','6','5','4','3','2','1'];
+            const movesMapped = moveHistory.map(m => `${cols[m.fromCol]}${rows[m.fromRow]}${cols[m.toCol]}${rows[m.toRow]}`);
+            return encodeURIComponent(movesMapped.join(' '));
+        }
+
+        function renderLichessSuggestions(data) {
+            const box = document.getElementById('suggestions-box');
+            if (!box) return;
+            box.innerHTML = '';
+
+            if (data && data.moves && data.moves.length > 0) {
+                const topMoves = data.moves.slice(0, 4);
+                topMoves.forEach(move => {
+                    const totalGames = move.white + move.draw + move.black;
+                    
+                    const wPct = Math.round((move.white / totalGames) * 100);
+                    const bPct = Math.round((move.black / totalGames) * 100);
+                    const dPct = 100 - wPct - bPct;
+
+                    const btn = document.createElement('button');
+                    btn.className = 'suggestion-btn';
+                    
+                    btn.innerHTML = `
+                        <span><strong>${move.san}</strong> <span style="font-size:11px; color:#aaa;">(${totalGames.toLocaleString()} משחקים)</span></span>
+                        <span class="suggestion-stats">W: ${wPct}% | D: ${dPct}% | B: ${bPct}%</span>
+                    `;
+
+                    btn.onclick = () => {
+                        const parsed = parseUciMove(move.uci);
+                        executeSuggestedMove(parsed);
+                    };
+                    box.appendChild(btn);
+                });
+            } else {
+                box.innerHTML = '<div style="color: #95a5a6; font-size:12px; padding:5px;">אין מידע סטטיסטי זמין לעמדה זו.</div>';
+            }
+        }
+
+        function fetchLichessMoves() {
+            const box = document.getElementById('suggestions-box');
+            if (!box) return;
+
+            if (userColor !== 'none' && currentTurn !== userColor) {
+                box.innerHTML = '';
+                return;
+            }
+
+            if (moveHistory.length === 0) {
+                box.innerHTML = '<div style="color: #95a5a6; font-size:13px; padding:5px;">בצע מהלך ראשון על הלוח כדי לראות המלצות מ-Lichess.</div>';
+                return;
+            }
+
+            box.innerHTML = '<div style="color: #aaa; font-size:12px; padding:5px;">טוען מהלכים מומלצים...</div>';
+
+            const historyStr = getLichessHistoryString();
+            // תיקון מרכזי 2: שינוי הפרמטר ל-recentGames=0 ושימוש בפורמט הרווחים המקודד
+            const lichessUrl = `https://explorer.lichess.ovh/lichess?variant=standard&speeds=blitz,rapid,classical&ratings=1600,1800,2000,2200&play=${historyStr}&recentGames=0`;
+            
+            const xhr = new XMLHttpRequest();
+            xhr.open('GET', lichessUrl, true);
+            xhr.setRequestHeader('Accept', 'application/json');
+            
+            xhr.onload = function() {
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    try {
+                        const data = JSON.parse(xhr.responseText);
+                        renderLichessSuggestions(data);
+                    } catch(e) {
+                        box.innerHTML = '<div style="color: #95a5a6; font-size:12px; padding:5px;">שגיאה בפענוח הנתונים מ-Lichess.</div>';
+                    }
+                } else {
+                    box.innerHTML = '<div style="color: #95a5a6; font-size:12px; padding:5px;">חל שיהוק קטן בשרת. בצע מהלך נוסף כדי לרענן.</div>';
+                }
+            };
+            
+            xhr.onerror = function() {
+                box.innerHTML = '<div style="color: #95a5a6; font-size:12px; padding:5px;">בעיית תקשורת מקומית במכשיר.</div>';
+            };
+            
+            xhr.send();
+        }
+
+        function checkPromotion(row, col) {
+            if (boardState[row][col] === 'P' && row === 0) boardState[row][col] = 'Q';
+            if (boardState[row][col] === 'p' && row === 7) boardState[row][col] = 'q';
+        }
+
+        function executeSuggestedMove(coords) {
+            const piece = boardState[coords.fromRow][coords.fromCol];
+            if (!piece) return;
+
+            const boardKeyBefore = getBoardKey();
+
+            moveHistory.push({
+                boardBefore: boardKeyBefore,
+                fromRow: coords.fromRow, fromCol: coords.fromCol,
+                toRow: coords.toRow, toCol: coords.toCol,
+                piece: piece,
+                boardStateSnapshot: JSON.stringify(boardState),
+                turnBefore: currentTurn
+            });
+
+            boardState[coords.toRow][coords.toCol] = piece;
+            boardState[coords.fromRow][coords.fromCol] = '';
+            
+            checkPromotion(coords.toRow, coords.toCol);
+
+            currentTurn = currentTurn === 'W' ? 'B' : 'W';
+            selectedCell = null;
+            validMovesForSelected = [];
+            
+            renderBoard();
+            updateInfo();
+            renderMovesList();
+            fetchLichessMoves();
+
+            if (userColor !== 'none' && currentTurn !== userColor && !lineCompleted) {
+                setTimeout(makeComputerMove, 500);
+            }
+        }
+
+        function calculateValidMoves(row, col, piece) {
+            let moves = [];
+            let isWhite = piece === piece.toUpperCase();
+            let dir = isWhite ? -1 : 1; 
+
+            if (piece.toLowerCase() === 'p') { 
+                let nextRow = row + dir;
+                if (nextRow >= 0 && nextRow < 8 && boardState[nextRow][col] === '') {
+                    moves.push({row: nextRow, col: col});
+                    let startRow = isWhite ? 6 : 1;
+                    if (row === startRow && boardState[row + dir * 2][col] === '') {
+                        moves.push({row: row + dir * 2, col: col});
+                    }
+                }
+                for (let dc of [-1, 1]) {
+                    let targetCol = col + dc;
+                    if (targetCol >= 0 && targetCol < 8 && nextRow >= 0 && nextRow < 8) {
+                        let targetPiece = boardState[nextRow][targetCol];
+                        if (targetPiece !== '' && (targetPiece === targetPiece.toUpperCase()) !== isWhite) {
+                            moves.push({row: nextRow, col: targetCol});
+                        }
+                    }
+                }
+            } 
+            else if (piece.toLowerCase() === 'n') { 
+                let nMoves = [[-2,-1], [-2,1], [-1,-2], [-1,2], [1,-2], [1,2], [2,-1], [2,1]];
+                for (let m of nMoves) {
+                    let r = row + m[0], c = col + m[1];
+                    if (r >= 0 && r < 8 && c >= 0 && c < 8) {
+                        let t = boardState[r][c];
+                        if (t === '' || (t === t.toUpperCase()) !== isWhite) moves.push({row: r, col: c});
+                    }
+                }
+            }
+            else if (piece.toLowerCase() === 'b' || piece.toLowerCase() === 'r' || piece.toLowerCase() === 'q' || piece.toLowerCase() === 'k') {
+                let dirs = [];
+                if (piece.toLowerCase() === 'b' || piece.toLowerCase() === 'q') dirs.push([-1,-1], [-1,1], [1,-1], [1,1]);
+                if (piece.toLowerCase() === 'r' || piece.toLowerCase() === 'q') dirs.push([-1,0], [1,0], [0,-1], [0,1]);
+                if (piece.toLowerCase() === 'k') dirs.push([-1,-1], [-1,1], [1,-1], [1,1], [-1,0], [1,0], [0,-1], [0,1]);
+
+                let limit = piece.toLowerCase() === 'k' ? 1 : 8;
+
+                for (let d of dirs) {
+                    for (let step = 1; step <= limit; step++) {
+                        let r = row + d[0] * step, c = col + d[1] * step;
+                        if (r < 0 || r >= 8 || c < 0 || c >= 8) break;
+                        let t = boardState[r][c];
+                        if (t === '') {
+                            moves.push({row: r, col: c});
+                        } else {
+                            if ((t === t.toUpperCase()) !== isWhite) moves.push({row: r, col: c});
+                            break;
+                        }
+                    }
+                }
+            }
+            return moves;
+        }
+
+        function renderBoard() {
+            const boardElement = document.getElementById('chessboard');
+            if (!boardElement) return;
+            boardElement.innerHTML = '';
+
+            const currentKey = getBoardKey();
+            const savedMovesFromHere = repertoire[currentKey] || [];
+            const lastMove = moveHistory.length > 0 ? moveHistory[moveHistory.length - 1] : null;
+
+            const rowOrder = userColor === 'B' ? [7,6,5,4,3,2,1,0] : [0,1,2,3,4,5,6,7];
+            const colOrder = userColor === 'B' ? [7,6,5,4,3,2,1,0] : [0,1,2,3,4,5,6,7];
+
+            for (let rIndex = 0; rIndex < 8; rIndex++) {
+                for (let cIndex = 0; cIndex < 8; cIndex++) {
+                    const row = rowOrder[rIndex];
+                    const col = colOrder[cIndex];
+
+                    const cell = document.createElement('div');
+                    const isLight = (row + col) % 2 === 0;
+                    cell.className = `cell ${isLight ? 'light' : 'dark'}`;
+                    
+                    const piece = boardState[row][col];
+                    if (piece) {
+                        cell.innerText = pieceSymbols[piece] || '';
+                        cell.classList.add(piece === piece.toUpperCase() ? 'white-piece' : 'black-piece');
+                    }
+
+                    if (selectedCell && selectedCell.row === row && selectedCell.col === col) {
+                        cell.classList.add('selected');
+                    }
+
+                    if (validMovesForSelected.some(m => m.row === row && m.col === col)) {
+                        cell.classList.add('valid-dot');
+                    }
+
+                    if (userColor === 'none' && savedMovesFromHere.some(m => m.toRow === row && m.toCol === col)) {
+                        cell.classList.add('repertoire-target');
+                    }
+
+                    if (lastMove && ((lastMove.fromRow === row && lastMove.fromCol === col) || (lastMove.toRow === row && lastMove.toCol === col))) {
+                        cell.classList.add('last-move-marker');
+                    }
+
+                    cell.onclick = (function(r, c) {
+                        return function() { handleCellClick(r, c); };
+                    })(row, col);
+                    
+                    boardElement.appendChild(cell);
+                }
+            }
+        }
+
+        function handleCellClick(row, col) {
+            if (userColor !== 'none' && currentTurn !== userColor && !lineCompleted) return;
+
+            const piece = boardState[row][col];
+            const isClickingValidMove = validMovesForSelected.some(m => m.row === row && m.col === col);
+
+            if (isClickingValidMove && selectedCell) {
+                const boardKeyBefore = getBoardKey();
+
+                if (userColor !== 'none' && !lineCompleted) {
+                    const savedMoves = repertoire[boardKeyBefore] || [];
+                    const isCorrect = savedMoves.some(m => m.fromRow === selectedCell.row && m.fromCol === selectedCell.col && m.toRow === row && m.toCol === col);
+                    
+                    if (!isCorrect) {
+                        document.getElementById('info').innerHTML = "<span style='color:#e74c3c; font-weight:bold;'>❌ טעות! המהלך לא ברפרטואר שלך. נסה שוב.</span>";
+                        selectedCell = null;
+                        validMovesForSelected = [];
+                        renderBoard();
+                        return;
+                    }
+                }
+
+                moveHistory.push({
+                    boardBefore: boardKeyBefore,
+                    fromRow: selectedCell.row, fromCol: selectedCell.col,
+                    toRow: row, toCol: col,
+                    piece: selectedCell.piece,
+                    boardStateSnapshot: JSON.stringify(boardState),
+                    turnBefore: currentTurn
+                });
+
+                boardState[row][col] = selectedCell.piece;
+                boardState[selectedCell.row][selectedCell.col] = '';
+                
+                checkPromotion(row, col);
+
+                currentTurn = currentTurn === 'W' ? 'B' : 'W';
+                selectedCell = null;
+                validMovesForSelected = [];
+                renderBoard();
+                updateInfo();
+                renderMovesList();
+                fetchLichessMoves();
+
+                if (userColor !== 'none' && currentTurn !== userColor && !lineCompleted) {
+                    setTimeout(makeComputerMove, 500);
+                }
+                return;
+            }
+
+            if (piece !== '') {
+                const isPieceWhite = piece === piece.toUpperCase();
+                if ((currentTurn === 'W' && isPieceWhite) || (currentTurn === 'B' && !isPieceWhite)) {
+                    selectedCell = { row: row, col: col, piece: piece };
+                    validMovesForSelected = calculateValidMoves(row, col, piece);
+                    renderBoard();
+                    return;
+                }
+            }
+
+            selectedCell = null;
+            validMovesForSelected = [];
+            renderBoard();
+        }
+
+        function makeComputerMove() {
+            const currentKey = getBoardKey();
+            const savedMoves = repertoire[currentKey] || [];
+
+            if (savedMoves.length === 0) {
+                lineCompleted = true;
+                document.getElementById('info').innerHTML = "<span style='color:#f1c40f; font-weight:bold;'>סיימת את קו הרפרטואר! הלוח פתוח להמשך חופשי 🏁</span>";
+                fetchLichessMoves();
+                return;
+            }
+
+            const randomMove = savedMoves[Math.floor(Math.random() * savedMoves.length)];
+            const piece = boardState[randomMove.fromRow][randomMove.fromCol];
+
+            moveHistory.push({
+                boardBefore: currentKey,
+                fromRow: randomMove.fromRow, fromCol: randomMove.fromCol,
+                toRow: randomMove.toRow, toCol: randomMove.toCol,
+                piece: piece,
+                boardStateSnapshot: JSON.stringify(boardState),
+                turnBefore: currentTurn
+            });
+
+            boardState[randomMove.toRow][randomMove.toCol] = piece;
+            boardState[randomMove.fromRow][randomMove.fromCol] = '';
+            
+            checkPromotion(randomMove.toRow, randomMove.toCol);
+
+            currentTurn = currentTurn === 'W' ? 'B' : 'W';
+            renderBoard();
+            updateInfo();
+            renderMovesList();
+            fetchLichessMoves();
+            
+            const nextKey = getBoardKey();
+            const playerNextMoves = repertoire[nextKey] || [];
+            if (playerNextMoves.length === 0 && userColor !== 'none') {
+                lineCompleted = true;
+                document.getElementById('info').innerHTML = "<span style='color:#f1c40f; font-weight:bold;'>סיימת את קו הרפרטואר השמור! המשך משחק חופשי 🏁</span>";
+                fetchLichessMoves();
+            }
+        }
+
+        function saveAllCurrentMoves() {
+            if (moveHistory.length === 0) {
+                alert("בצע מהלך אחד או יותר על הלוח לפני ההוספה!");
+                return;
+            }
+            let addedCount = 0;
+            for (let i = 0; i < moveHistory.length; i++) {
+                const move = moveHistory[i];
+                const posBefore = move.boardBefore;
+
+                if (!repertoire[posBefore]) repertoire[posBefore] = [];
+                const exists = repertoire[posBefore].some(m => m.toRow === move.toRow && m.toCol === move.toCol);
+                if (!exists) {
+                    repertoire[posBefore].push({
+                        fromRow: move.fromRow, fromCol: move.fromCol,
+                        toRow: move.toRow, toCol: move.toCol
+                    });
+                    addedCount++;
+                }
+            }
+            
+            try {
+                localStorage.setItem('chess_repertoire', JSON.stringify(repertoire));
+            } catch(e) {}
+
+            updateStats();
+            renderBoard();
+            alert(`התווספו ${addedCount} מהלכים חדשים לרפרטואר! ♟️`);
+        }
+
+        function manageBackup() {
+            const currentCode = btoa(encodeURIComponent(JSON.stringify(repertoire)));
+            const input = prompt(
+                "📥 כדי לטעון קוד ישן: הדבק אותו בתיבה למטה ולחץ אישור.\n\n📤 כדי לגבות את המצב הנוכחי: העתק את הקוד הארוך שמופיע כאן ושמור אותו בפתקים במכשיר:", 
+                currentCode
+            );
+            
+            if (input !== null && input !== currentCode && input.trim() !== "") {
+                try {
+                    const decoded = JSON.parse(decodeURIComponent(atob(input.trim())));
+                    if (typeof decoded === 'object') {
+                        repertoire = decoded;
+                        try {
+                            localStorage.setItem('chess_repertoire', JSON.stringify(repertoire));
+                        } catch(e) {}
+                        updateStats();
+                        renderBoard();
+                        alert("הרפרטואר נטען בהצלחה! 🎉");
+                    }
+                } catch(e) {
+                    alert("קוד לא תקין! ודא שהעתקת את כל הטקסט במלואו.");
+                }
+            }
+        }
+
+        function undoMove() {
+            if (moveHistory.length === 0) return;
+            
+            if (lineCompleted) {
+                const lastMove = moveHistory.pop(); 
+                boardState = JSON.parse(lastMove.boardStateSnapshot);
+                currentTurn = lastMove.turnBefore;
+                const currentKey = getBoardKey();
+                if ((repertoire[currentKey] && repertoire[currentKey].length > 0)) {
+                    lineCompleted = false;
+                }
+            } else {
+                if (userColor !== 'none' && moveHistory.length >= 2) {
+                    moveHistory.pop(); 
+                }
+                const lastMove = moveHistory.pop(); 
+                boardState = JSON.parse(lastMove.boardStateSnapshot);
+                currentTurn = lastMove.turnBefore;
+            }
+            
+            selectedCell = null;
+            validMovesForSelected = [];
+            renderBoard();
+            updateInfo();
+            renderMovesList();
+            fetchLichessMoves();
+        }
+
+        function renderMovesList() {
+            const list = document.getElementById('moves-list');
+            if (!list) return;
+            list.innerHTML = '';
+            const cols = ['a','b','c','d','e','f','g','h'];
+            const rows = ['8','7','6','5','4','3','2','1'];
+
+            for (let i = 0; i < moveHistory.length; i++) {
+                const m = moveHistory[i];
+                const span = document.createElement('span');
+                span.className = 'move-text';
+                span.innerText = `${cols[m.fromCol]}${rows[m.fromRow]}→${cols[m.toCol]}${rows[m.toRow]}`;
+                list.appendChild(span);
+            }
+        }
+
+        function updateStats() {
+            let total = 0;
+            for (let key in repertoire) total += repertoire[key].length;
+            const element = document.getElementById('repo-stats');
+            if (element) element.innerText = `מהלכים ברפרטואר שלך: ${total}`;
+        }
+
+        function clearRepertoire() {
+            if (confirm("למחוק את כל הרפרטואר הנוכחי מהמסך?")) {
+                repertoire = {};
+                try {
+                    localStorage.removeItem('chess_repertoire');
+                } catch(e) {}
+                initGame();
+            }
+        }
+
+        function updateInfo() {
+            const element = document.getElementById('info');
+            if (!element) return;
+            
+            if (lineCompleted) {
+                element.innerHTML = `<span style='color:#f1c40f; font-weight:bold;'>משחק חופשי | תור: ${currentTurn === 'W' ? 'לבן' : 'שחור'}</span>`;
+                return;
+            }
+
+            if (userColor !== 'none') {
+                if (currentTurn === userColor) {
+                    element.innerHTML = "<span style='color:#2ecc71; font-weight:bold;'>תורך! שחק את מהלך הרפרטואר שלך</span>";
+                } else {
+                    element.innerHTML = "המחשב חושב...";
+                }
+            } else {
+                element.innerText = `מצב עריכה | תור: ${currentTurn === 'W' ? 'לבן' : 'שחור'}`;
+            }
+        }
+
+        function resetGame() {
+            initGame(); 
+        }
+
+        try {
+            const savedRepo = localStorage.getItem('chess_repertoire');
+            if (savedRepo) {
+                repertoire = JSON.parse(savedRepo);
+            }
+        } catch(e) {}
+
+        initGame();
+    </script>
+</body>
+</html>
